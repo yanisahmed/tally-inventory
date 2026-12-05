@@ -1,5 +1,6 @@
 import mongoose, { type ClientSession } from "mongoose";
 
+import { AppError } from "../shared/errors";
 import { logger } from "../shared/logger";
 
 /**
@@ -27,8 +28,13 @@ type SessionWork<T> = (session: ClientSession) => Promise<T>;
  *
  * `withTransaction` retries on transient errors itself; the outer loop adds
  * a bounded retry for the (unlikely) case it gives up, and converts any
- * failure into a TransactionError so callers never see a half-applied state
- * described as success.
+ * unexpected failure into a TransactionError so callers never see a
+ * half-applied state described as success.
+ *
+ * A deliberate `AppError` (insufficient stock, not-found, idempotency
+ * conflict) is a *business outcome*, not a transaction failure: it is
+ * rethrown untouched so the HTTP layer maps the correct status, and it is
+ * never retried — retrying "not enough stock" would only repeat it.
  */
 export async function withTransaction<T>(work: SessionWork<T>): Promise<T> {
   const session = await mongoose.startSession();
@@ -53,6 +59,9 @@ export async function withTransaction<T>(work: SessionWork<T>): Promise<T> {
 
         return result as T;
       } catch (error) {
+        if (error instanceof AppError) {
+          throw error;
+        }
         if (!isRetryable(error) || attempts >= MAX_ATTEMPTS) {
           throw error;
         }
@@ -62,6 +71,10 @@ export async function withTransaction<T>(work: SessionWork<T>): Promise<T> {
 
     throw new TransactionError("Transaction exhausted its retry budget");
   } catch (error) {
+    // A business rejection is expected, not an error worth logging at `error`.
+    if (error instanceof AppError) {
+      throw error;
+    }
     logger.error("db.transaction_failed", { error });
     throw error instanceof TransactionError
       ? error
@@ -87,5 +100,21 @@ function isRetryable(error: unknown): boolean {
   }
 
   // WriteConflict / LockTimeout
-  return candidate.code === 112 || candidate.code === 24;
+  if (candidate.code === 112 || candidate.code === 24) {
+    return true;
+  }
+
+  /**
+   * Duplicate key (11000).
+   *
+   * Two concurrent transactions can both pass an "does this row exist?" check
+   * and then race to insert the same uniquely-keyed row — a counter increment,
+   * or an idempotency record. The loser gets 11000 and its transaction is
+   * aborted; retrying makes it re-read the now-committed row and take the
+   * "already exists" path instead of failing the caller. This only applies
+   * inside a transaction, where the retry re-reads fresh state; callers that
+   * must surface a duplicate (e.g. registration) check for the row first and
+   * throw before ever opening a transaction.
+   */
+  return candidate.code === 11000;
 }

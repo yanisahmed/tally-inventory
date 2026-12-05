@@ -57,3 +57,14 @@ jobs:
       - run: npm run lint
 
       - run: npm run test
+
+      # Applies every declared index and fails if a unique constraint the
+      # financial rules depend on is missing. autoIndex is off, so this is the
+      # only thing that guarantees the constraints exist in production.
+      - name: Assert indexes
+        run: npm run db:indexes
+
+      # Asserts the caches (products.stockMilli, ledger balances) agree with
+      # the append-only ledgers behind them; exits non-zero on any drift.
+      - name: Reconcile caches
+        run: npm run db:reconcile

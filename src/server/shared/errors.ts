@@ -106,6 +106,17 @@ export const errors = {
   businessRule: (message: string, fields?: FieldErrors) =>
     new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, message, { fields }),
 
+  /**
+   * The same Idempotency-Key was reused with a different body. Replaying the
+   * stored response would answer a request the client never made, so this is
+   * an error the client must resolve rather than a transparent retry.
+   */
+  idempotencyConflict: () =>
+    new AppError(
+      ERROR_CODES.IDEMPOTENCY_CONFLICT,
+      "This request key was already used with different content.",
+    ),
+
   rateLimited: (retryAfterSeconds = 60) =>
     new AppError(ERROR_CODES.RATE_LIMITED, "Too many attempts. Please try again shortly.", {
       context: { retryAfterSeconds },

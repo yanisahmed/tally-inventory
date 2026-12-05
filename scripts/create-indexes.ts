@@ -20,6 +20,12 @@ import "../src/server/modules/auth/user.model";
 import "../src/server/modules/auth/session.model";
 import "../src/server/modules/business/business.model";
 import "../src/server/modules/business/membership.model";
+import "../src/server/modules/platform/counter.model";
+import "../src/server/modules/platform/idempotencyKey.model";
+import "../src/server/modules/platform/auditLog.model";
+import "../src/server/modules/inventory/product.model";
+import "../src/server/modules/inventory/stockMovement.model";
+import "../src/server/modules/ledger/ledgerEntry.model";
 
 /** Unique constraints the financial rules depend on being present. */
 const UNIQUE_CONSTRAINTS: Array<{ collection: string; indexes: string[] }> = [
@@ -27,6 +33,12 @@ const UNIQUE_CONSTRAINTS: Array<{ collection: string; indexes: string[] }> = [
   { collection: "sessions", indexes: ["tokenHash_1"] },
   { collection: "business_memberships", indexes: ["businessId_1_userId_1"] },
   { collection: "products", indexes: ["businessId_1_sku_1"] },
+  // The concurrency guard for per-party ledger posting.
+  { collection: "ledger_entries", indexes: ["businessId_1_partyType_1_partyId_1_sequence_1"] },
+  // Exactly-once posting for financial writes.
+  { collection: "idempotency_keys", indexes: ["businessId_1_key_1"] },
+  // One sequence per business per document kind.
+  { collection: "counters", indexes: ["businessId_1_name_1"] },
   { collection: "sales", indexes: ["businessId_1_saleNumber_1"] },
   { collection: "purchases", indexes: ["businessId_1_purchaseNumber_1"] },
   { collection: "payments", indexes: ["businessId_1_idempotencyKey_1"] },
