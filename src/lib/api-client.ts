@@ -20,7 +20,7 @@ export interface ApiError {
 }
 
 export type ApiResult<T> =
-  | { ok: true; data: T }
+  | { ok: true; data: T; meta?: Record<string, unknown> }
   | { ok: false; error: ApiError };
 
 export async function apiRequest<T>(
@@ -43,7 +43,7 @@ export async function apiRequest<T>(
     }
 
     const payload = (await response.json().catch(() => null)) as
-      | { data?: T; error?: ApiError }
+      | { data?: T; meta?: Record<string, unknown>; error?: ApiError }
       | null;
 
     if (!response.ok) {
@@ -56,7 +56,7 @@ export async function apiRequest<T>(
       };
     }
 
-    return { ok: true, data: payload?.data as T };
+    return { ok: true, data: payload?.data as T, meta: payload?.meta };
   } catch {
     return {
       ok: false,

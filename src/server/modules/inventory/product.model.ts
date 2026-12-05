@@ -66,8 +66,14 @@ const productSchema = new mongoose.Schema<ProductDoc>(
 
 // Two products in one business cannot share an SKU.
 productSchema.index({ businessId: 1, sku: 1 }, { unique: true });
-// A barcode is unique when present; sparse skips documents without one.
-productSchema.index({ businessId: 1, barcode: 1 }, { unique: true, sparse: true });
+// A barcode is unique when present. A *partial* index (not sparse) is used
+// because Mongoose persists an absent barcode as `null`, and a sparse unique
+// index still indexes `null` — which would let only one product per business
+// have no barcode at all. The filter restricts the constraint to real strings.
+productSchema.index(
+  { businessId: 1, barcode: 1 },
+  { unique: true, partialFilterExpression: { barcode: { $type: "string" } } },
+);
 // Product picker: active products by name.
 productSchema.index({ businessId: 1, status: 1, name: 1 });
 // Low-stock / stock-value scans.

@@ -24,6 +24,7 @@ import "../src/server/modules/platform/counter.model";
 import "../src/server/modules/platform/idempotencyKey.model";
 import "../src/server/modules/platform/auditLog.model";
 import "../src/server/modules/inventory/product.model";
+import "../src/server/modules/inventory/category.model";
 import "../src/server/modules/inventory/stockMovement.model";
 import "../src/server/modules/ledger/ledgerEntry.model";
 
@@ -32,7 +33,8 @@ const UNIQUE_CONSTRAINTS: Array<{ collection: string; indexes: string[] }> = [
   { collection: "users", indexes: ["phoneNormalized_1"] },
   { collection: "sessions", indexes: ["tokenHash_1"] },
   { collection: "business_memberships", indexes: ["businessId_1_userId_1"] },
-  { collection: "products", indexes: ["businessId_1_sku_1"] },
+  { collection: "products", indexes: ["businessId_1_sku_1", "businessId_1_barcode_1"] },
+  { collection: "categories", indexes: ["businessId_1_name_1"] },
   // The concurrency guard for per-party ledger posting.
   { collection: "ledger_entries", indexes: ["businessId_1_partyType_1_partyId_1_sequence_1"] },
   // Exactly-once posting for financial writes.
@@ -51,6 +53,7 @@ async function createDeclaredIndexes(): Promise<number> {
   for (const name of names) {
     const model = mongoose.model(name);
     try {
+      await reconcileChangedIndexes(model);
       await model.createIndexes();
       const existing = await model.collection.indexes();
       logger.info("indexes.model", {
@@ -65,6 +68,94 @@ async function createDeclaredIndexes(): Promise<number> {
   }
 
   return failures;
+}
+
+/**
+ * Drops a declared index whose on-disk definition has since changed.
+ *
+ * MongoDB refuses to change an existing index in place — it fails with "an
+ * existing index has the same name as the requested index" and leaves the old
+ * one serving. Since `autoIndex` is off in production, a schema change to an
+ * index would otherwise never take effect on a live database.
+ *
+ * The comparison is by key + options, ignoring the version field Mongo adds.
+ * `_id_` is never touched. A drop only happens when the spec genuinely
+ * differs, so a normal run makes no changes.
+ */
+async function reconcileChangedIndexes(model: {
+  schema: { indexes(): Array<[Record<string, unknown>, { name?: string } & Record<string, unknown>]> };
+  collection: {
+    collectionName: string;
+    indexes(): Promise<Array<Record<string, unknown>>>;
+    dropIndex(name: string): Promise<unknown>;
+  };
+}): Promise<void> {
+  const declared = model.schema.indexes();
+  const existing = await model.collection.indexes();
+
+  for (const [spec, options] of declared) {
+    const name = options?.name ?? defaultIndexName(spec);
+
+    const onDisk = existing.find((index) => index.name === name);
+    if (!onDisk) {
+      continue;
+    }
+
+    const wanted = normaliseIndex({ key: spec as Record<string, unknown>, ...(options ?? {}) });
+    const current = normaliseIndex(onDisk as Record<string, unknown>);
+
+    if (!indexSpecEquals(wanted, current)) {
+      logger.warn("indexes.recreating_changed_index", {
+        collection: model.collection.collectionName,
+        name,
+        was: current,
+        now: wanted,
+      });
+      await model.collection.dropIndex(name);
+    }
+  }
+}
+
+/**
+ * Strips metadata that is not part of the desired definition before comparing.
+ *
+ * `name` is excluded because Mongoose generates it from the key rather than
+ * storing it in the schema options, so one side would otherwise always have it
+ * and the other not — meaning every index would look changed on every run.
+ * `v` and `ns` are server-added. The comparison is therefore key + real
+ * options, which is exactly what a createIndex would apply.
+ */
+function normaliseIndex(index: Record<string, unknown>): Record<string, unknown> {
+  const { name: _name, v: _v, ns: _ns, ...rest } = index;
+  void _name;
+  void _v;
+  void _ns;
+  return rest;
+}
+
+/** Mongo's default index name, e.g. { a: 1, b: -1 } -> "a_1_b_-1". */
+function defaultIndexName(spec: Record<string, unknown>): string {
+  return Object.entries(spec)
+    .map(([field, direction]) => `${field}_${direction}`)
+    .join("_");
+}
+
+function indexSpecEquals(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  return stableStringify(a) === stableStringify(b);
+}
+
+/** JSON with object keys sorted, so key order never causes a false difference. */
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(",")}]`;
+  }
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, entryValue]) => entryValue !== undefined)
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+    return `{${entries.map(([key, entryValue]) => `${JSON.stringify(key)}:${stableStringify(entryValue)}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
 }
 
 /** Verifies the unique constraints the business rules rely on. */

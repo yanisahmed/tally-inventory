@@ -34,14 +34,17 @@ function clientIp(request: NextRequest): string {
  *
  * Route handlers stay thin: parse, delegate to a service, respond. Any throw
  * is converted to a structured response here.
+ *
+ * The wrapper is generic over the second argument so a dynamic route can still
+ * read its params (`{ params }`) without every other handler paying for it.
  */
-export function handler(
-  fn: (ctx: RequestContext) => Promise<Response>,
+export function handler<TExtra extends unknown[] = []>(
+  fn: (ctx: RequestContext, ...extra: TExtra) => Promise<Response>,
   options: HandlerOptions = {},
-): (request: NextRequest) => Promise<Response> {
+): (request: NextRequest, ...extra: TExtra) => Promise<Response> {
   const { requireJson = true } = options;
 
-  return async (request: NextRequest): Promise<Response> => {
+  return async (request: NextRequest, ...extra: TExtra): Promise<Response> => {
     const requestId = randomUUID();
     const startedAt = Date.now();
 
@@ -57,7 +60,7 @@ export function handler(
         assertJsonContentType(request);
       }
 
-      const response = await fn(ctx);
+      const response = await fn(ctx, ...extra);
       response.headers.set("x-request-id", requestId);
 
       logger.info("request.completed", {

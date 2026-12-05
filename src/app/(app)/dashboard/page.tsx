@@ -1,57 +1,31 @@
-import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 
-import { LanguageToggle } from "@/components/layout/LanguageToggle";
-import { LogoutButton } from "@/components/layout/LogoutButton";
-import { dbConnect } from "@/server/db/mongoose";
-import { loadPrimaryBusiness } from "@/server/modules/business/business.service";
-import { requireAuth } from "@/server/shared/http/withAuth";
+import { AppShell } from "@/components/layout/AppShell";
 import { businessToday } from "@/server/shared/businessDate";
+import { requirePageContext } from "@/server/shared/http/pageContext";
 import { formatTaka } from "@/server/shared/money";
 
 /**
  * Dashboard.
  *
- * Server-rendered and session-guarded on the server, not just in the Proxy: a
- * matcher change must never be able to expose this page. Phase 2 has no
- * financial data yet, so the figures are honest zeros with correct money
- * formatting rather than fake numbers.
+ * Server-rendered and session-guarded via `requirePageContext`, not just in the
+ * Proxy: a matcher change must never be able to expose this page. Financial
+ * figures are honest zeros until sales exist in a later phase, with correct
+ * money formatting rather than placeholder numbers.
  */
 export default async function DashboardPage() {
-  await dbConnect();
-
-  let auth: Awaited<ReturnType<typeof requireAuth>>;
-  try {
-    auth = await requireAuth();
-  } catch {
-    redirect("/login");
-  }
-
-  const business = await loadPrimaryBusiness(auth.userId);
-
-  if (!business) {
-    redirect("/login");
-  }
-
+  const { user, business } = await requirePageContext();
   const t = await getTranslations();
+
   const today = businessToday(business.business.timezone);
-  const locale = auth.user.locale;
+  const locale = user.locale;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-6 py-8">
-      <header className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-sm font-medium tracking-wide text-primary">
-            {business.business.name}
-          </p>
-          <h1 className="text-2xl font-semibold leading-tight tracking-tight">
-            {t("dashboard.greeting", { name: auth.user.name })}
-          </h1>
-          <p className="text-xs text-muted-foreground">{today}</p>
-        </div>
-        <LanguageToggle />
-      </header>
-
+    <AppShell
+      businessName={business.business.name}
+      title={t("dashboard.greeting", { name: user.name })}
+      subtitle={today}
+    >
       <section className="rounded-card border border-border bg-surface p-5 shadow-sm">
         <dl className="grid grid-cols-2 gap-4">
           <div>
@@ -79,11 +53,6 @@ export default async function DashboardPage() {
         <h2 className="text-base font-medium">{t("dashboard.emptyTitle")}</h2>
         <p className="text-sm text-muted-foreground">{t("dashboard.setupHint")}</p>
       </section>
-
-      <footer className="mt-auto flex items-center justify-between border-t border-border pt-4">
-        <p className="text-xs text-muted-foreground">{auth.user.phone}</p>
-        <LogoutButton />
-      </footer>
-    </main>
+    </AppShell>
   );
 }
