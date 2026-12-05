@@ -106,6 +106,11 @@ export const errors = {
   businessRule: (message: string, fields?: FieldErrors) =>
     new AppError(ERROR_CODES.BUSINESS_RULE_VIOLATION, message, { fields }),
 
+  rateLimited: (retryAfterSeconds = 60) =>
+    new AppError(ERROR_CODES.RATE_LIMITED, "Too many attempts. Please try again shortly.", {
+      context: { retryAfterSeconds },
+    }),
+
   internal: (message = "Something went wrong", cause?: unknown) =>
     new AppError(ERROR_CODES.INTERNAL, message, { cause }),
 };

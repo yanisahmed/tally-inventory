@@ -8,7 +8,9 @@ Full product and technical plan: [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Status
 
-Phase 1 (foundation) is in place:
+Phase 1 (foundation) and Phase 2 (auth & business setup) are in place.
+
+Phase 1 — foundation:
 
 - Next.js 16 App Router, TypeScript strict, Tailwind v4
 - Bilingual UI (বাংলা / English) via `next-intl`; Bangla numerals supported
@@ -17,6 +19,18 @@ Phase 1 (foundation) is in place:
 - MongoDB connection with a replica-set assertion and a transactional helper
 - Structured errors, JSON logging, request ids, strict `Content-Type` (CSRF)
 - Health endpoint that reports replica-set status
+
+Phase 2 — auth & business setup:
+
+- Phone + password auth (argon2id), opaque hashed sessions, revocable logout
+- Business onboarding: signup creates user, business and owner membership in
+  one transaction
+- Password reset with single-use, short-lived tokens; all sessions are revoked
+  on reset
+- Rate limiting on login, register and password reset (Upstash Redis, with an
+  in-memory fallback for local dev)
+- Page guard + security headers (CSP, HSTS, frame denial) via `proxy.ts`
+- Bilingual login / register / forgot / reset screens and an empty dashboard
 
 Business modules (products, sales, purchases, payments, reports) come next.
 

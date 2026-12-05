@@ -19,7 +19,9 @@
     "date": "Date",
     "note": "Note",
     "optional": "Optional",
-    "required": "Required"
+    "required": "Required",
+    "saving": "Saving…",
+    "language": "Language"
   },
   "nav": {
     "dashboard": "Home",
@@ -41,6 +43,7 @@
     "logout": "Log out",
     "phone": "Mobile number",
     "phonePlaceholder": "017xxxxxxxx",
+    "phoneHint": "The number you use for bKash or Nagad",
     "password": "Password",
     "confirmPassword": "Re-enter password",
     "name": "Your name",
@@ -50,10 +53,24 @@
     "hasAccount": "Already have an account?",
     "resetPassword": "Reset password",
     "newPassword": "New password",
+    "sendResetLink": "Send reset link",
     "sessionExpired": "Your session ended. Please log in again.",
     "invalidCredentials": "Mobile number or password is incorrect.",
     "phoneTaken": "An account already exists with this mobile number.",
-    "tooManyAttempts": "Too many attempts. Please try again shortly."
+    "tooManyAttempts": "Too many attempts. Please try again shortly.",
+    "loginTitle": "Welcome back",
+    "loginSubtitle": "Sign in to see today's figures.",
+    "registerTitle": "Open your shop's book",
+    "registerSubtitle": "One account for sales, dues and stock.",
+    "forgotTitle": "Forgot your password?",
+    "forgotSubtitle": "We will send a reset link to your mobile number.",
+    "resetTitle": "Choose a new password",
+    "passwordMismatch": "The two passwords do not match.",
+    "resetSent": "If that number has an account, a reset link has been sent.",
+    "resetDone": "Password updated. Please sign in.",
+    "devResetLink": "Development reset link",
+    "tokenMissing": "This reset link is incomplete. Request a new one.",
+    "genericError": "Something went wrong. Please try again."
   },
   "dashboard": {
     "title": "Today's figures",
@@ -72,7 +89,9 @@
     "legendRevenue": "Revenue",
     "legendDue": "Due",
     "emptyTitle": "No transactions yet today",
-    "emptyAction": "Record your first sale"
+    "emptyAction": "Record your first sale",
+    "greeting": "Hello, {name}",
+    "setupHint": "Your account is ready. Sales, products and ledgers arrive in the next step."
   },
   "products": {
     "title": "Products",

@@ -10,11 +10,22 @@ import { logger } from "../src/server/shared/logger";
  * for production (index builds on every boot are expensive and can surprise
  * a live cluster). The trade-off is that indexes must be applied
  * deliberately — this script and CI do that.
+ *
+ * Models are imported as a side effect so they are registered before we ask
+ * Mongoose for their list. Without these imports `modelNames()` is empty and
+ * the script quietly creates nothing.
  */
+
+import "../src/server/modules/auth/user.model";
+import "../src/server/modules/auth/session.model";
+import "../src/server/modules/business/business.model";
+import "../src/server/modules/business/membership.model";
 
 /** Unique constraints the financial rules depend on being present. */
 const UNIQUE_CONSTRAINTS: Array<{ collection: string; indexes: string[] }> = [
   { collection: "users", indexes: ["phoneNormalized_1"] },
+  { collection: "sessions", indexes: ["tokenHash_1"] },
+  { collection: "business_memberships", indexes: ["businessId_1_userId_1"] },
   { collection: "products", indexes: ["businessId_1_sku_1"] },
   { collection: "sales", indexes: ["businessId_1_saleNumber_1"] },
   { collection: "purchases", indexes: ["businessId_1_purchaseNumber_1"] },

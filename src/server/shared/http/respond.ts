@@ -57,7 +57,16 @@ export function errorResponse(error: unknown, requestId: string): NextResponse {
       message: error.message,
       context: error.context,
     });
-    return failure(error.status, error.code, error.message, requestId, error.fields);
+
+    const response = failure(error.status, error.code, error.message, requestId, error.fields);
+
+    // Tell a well-behaved client when it may retry, per RFC 9110.
+    if (error.code === ERROR_CODES.RATE_LIMITED) {
+      const retryAfter = error.context?.retryAfterSeconds;
+      response.headers.set("retry-after", String(typeof retryAfter === "number" ? retryAfter : 60));
+    }
+
+    return response;
   }
 
   logger.error("request.unhandled", { requestId, error });
