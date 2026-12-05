@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens.
+ * Money is read at a glance at the counter, so figures use tabular numerals
+ * and the palette stays deliberately small: one accent, one due colour, no
+ * decorative gradients.
+ */
+@theme {
+  --color-background: oklch(0.99 0.002 250);
+  --color-foreground: oklch(0.21 0.02 250);
+
+  --color-surface: oklch(1 0 0);
+  --color-surface-muted: oklch(0.97 0.004 250);
+  --color-border: oklch(0.91 0.006 250);
+  --color-border-strong: oklch(0.84 0.01 250);
+
+  --color-muted-foreground: oklch(0.52 0.015 250);
+
+  /* Deep green: money, trust, primary actions. */
+  --color-primary: oklch(0.52 0.11 175);
+  --color-primary-hover: oklch(0.46 0.11 175);
+  --color-primary-foreground: oklch(0.99 0 0);
+  --color-primary-soft: oklch(0.95 0.03 175);
+
+  /* Amber: receivables and payables. */
+  --color-due: oklch(0.72 0.14 75);
+  --color-due-soft: oklch(0.96 0.04 75);
+  --color-due-foreground: oklch(0.45 0.1 60);
+
+  /* Red: destructive only. */
+  --color-danger: oklch(0.55 0.19 25);
+  --color-danger-soft: oklch(0.96 0.03 25);
+  --color-danger-foreground: oklch(0.45 0.17 25);
+
+  --color-success: oklch(0.58 0.12 155);
+  --color-success-soft: oklch(0.96 0.03 155);
+  --color-success-foreground: oklch(0.42 0.1 155);
+
+  --font-sans: var(--font-bengali), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 0.875rem;
+
+  /* Minimum 48px touch target, per the interaction guidelines. */
+  --spacing-touch: 3rem;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    /* Bangla glyphs need a little more leading than Latin. */
+    line-height: 1.6;
+  }
+
+  /* Financial figures must not jitter as values change. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}

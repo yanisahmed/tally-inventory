@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      mongodb:
+        # A replica set is mandatory: financial postings use multi-document
+        # transactions, which a standalone server cannot run.
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1}).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      MONGODB_URI: mongodb://127.0.0.1:27017/tally_test?replicaSet=rs0
+      MONGODB_DB_NAME: tally_test
+      ALLOW_STANDALONE_DB: "true"
+      SESSION_SECRET: ci-only-session-secret-that-is-long-enough
+      APP_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Initiate replica set
+        run: |
+          docker exec $(docker ps -q --filter "ancestor=mongo:7.0") \
+            mongosh --quiet --eval \
+            "try { rs.initiate({_id:'rs0',members:[{_id:0,host:'127.0.0.1:27017'}]}) } catch (e) { print(e.message) }"
+          for i in $(seq 1 20); do
+            if docker exec $(docker ps -q --filter "ancestor=mongo:7.0") \
+              mongosh --quiet --eval "db.hello().isWritablePrimary" | grep -q true; then
+              echo "replica set ready"; break
+            fi
+            sleep 2
+          done
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run lint
+
+      - run: npm run test
